@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slab Rivals sound board</title><style>
+body{font:16px system-ui;background:#231a3a;color:#fff1d6;padding:16px;max-width:980px}
+button{margin:4px;padding:10px 14px;font:inherit;border:0;border-radius:8px;background:#3b2d52;color:#fff1d6;cursor:pointer}
+button.ai{background:#2d4a52;border:1px dashed #7fd3e8}button.ai.bad{background:#4a2d3b;border-color:#e87f9f}button.on{outline:3px solid #ffd166}
+.row{display:flex;flex-wrap:wrap;align-items:center;border-top:1px solid #4a3b66;padding:6px 0}.ev{width:90px;font-weight:700}
+.m{font-size:12px;opacity:.75;display:block;max-width:330px}small{opacity:.75}h2{margin:22px 0 4px}
+</style></head>
+<body><h1>Slab Rivals sound board</h1>
+<p><b>In-game default = CC0</b> (Kenney sound effects; music "Champ de tournesol" by Komiku). Grey buttons = what ships.
+Blue dashed buttons = <b>AI candidate (unheard)</b>: own generations (ACE-Step music, SFX model on the RTX 4090 pool) that nobody has listened to yet;
+only the measured numbers exist. Red dashed = failed at least one measured check (still playable). Prompt, seed, checks: <code>docs/AUDIO-SOURCES.md</code>.
+Pick by ear and tell us which, if any, should replace the CC0 sound. Try them in the game with <code>?ai=1</code> (candidates without a measured defect only).</p>
+<div id="sfx"></div><h2>Music (loops)</h2><div id="music"></div>
+<p><small>Music candidates are ~50 s loops (silent tail trimmed, 3 s crossfade); "last 5 s" jumps near the end so you can hear the loop wrap.</small></p>
+<script>
+const ext=document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')?'ogg':'m4a';
+const CC0=[['land',['land1','land2','land3']],['chunk',['chunk1','chunk2']],['perfect',['perfect']],['regrow',['regrow']],['topple',['topple']],['tap',['tap']],['star',['star']],['win',['win']],['lose',['lose']]];
+let cur=null,curBtn=null;
+function stop(){if(cur){cur.pause();cur=null}if(curBtn){curBtn.classList.remove('on');curBtn=null}}
+function btn(parent,label,url,cls,title,loop){const b=document.createElement('button');b.textContent=label;b.className=cls||'';if(title)b.title=title;
+ b.onclick=()=>{if(loop&&cur&&curBtn===b){stop();return}stop();cur=new Audio(url);cur.loop=!!loop;cur.play();if(loop){curBtn=b;b.classList.add('on')}};parent.appendChild(b);return b}
+const f=n=>'./audio/'+n+'.'+ext;
+const sfx=document.getElementById('sfx'),mus=document.getElementById('music');
+fetch('./audio/ai/candidates.json').then(r=>r.ok?r.json():{candidates:[]}).catch(()=>({candidates:[]})).then(d=>{
+ const by={};for(const c of d.candidates)(by[c.event]=by[c.event]||[]).push(c);
+ const info=(c)=>{const m=c.metrics;return c.file+' | '+(c.pass?'no measured defect':'FAILED: '+Object.keys(c.checks).filter(k=>!c.checks[k]).join(', '))+' | LUFS '+m.lufs+', TP '+m.tp+' dBTP, centroid '+m.centroid_hz+' Hz | seed '+c.seed+' | '+c.prompt};
+ for(const [ev,names] of CC0){const r=document.createElement('div');r.className='row';r.innerHTML='<span class="ev">'+ev+'</span>';
+  for(const n of names)btn(r,n+' (CC0)',f(n),'',n+': CC0 Kenney');
+  for(const c of by[ev]||[]){const b=btn(r,c.file+' AI candidate (unheard)',f('ai/'+c.file),'ai'+(c.pass?'':' bad'),info(c));
+   const s=document.createElement('span');s.className='m';s.textContent=(c.pass?'ok':'FAIL')+' · TP '+c.metrics.tp+' · LUFS '+c.metrics.lufs;r.appendChild(s)}
+  sfx.appendChild(r)}
+ const r=document.createElement('div');r.className='row';r.innerHTML='<span class="ev">music</span>';
+ const add=(label,url,cls,title)=>{const b=btn(r,label,url,cls,title,true);const j=document.createElement('button');j.textContent='last 5 s';j.className=cls||'';
+  j.onclick=()=>{stop();cur=new Audio(url);cur.loop=true;curBtn=b;b.classList.add('on');cur.addEventListener('loadedmetadata',()=>{cur.currentTime=Math.max(0,cur.duration-5)});cur.play()};r.appendChild(j)};
+ add('Champ de tournesol (CC0)',f('music'),'','Komiku, CC0, 115 s');
+ for(const c of by.music||[])add(c.file+' AI candidate (unheard)',f('ai/'+c.file),'ai'+(c.pass?'':' bad'),info(c));
+ mus.appendChild(r);
+ const t=document.createElement('table');t.style.cssText='font-size:12px;border-collapse:collapse;margin-top:10px';
+ t.innerHTML='<tr><th align=left>file</th><th>LUFS</th><th>TP</th><th>wrap lvl dB</th><th>centroid Hz</th><th align=left>failed checks</th></tr>';
+ for(const c of by.music||[]){const m=c.metrics;t.innerHTML+='<tr><td>'+c.file+'</td><td>'+m.lufs+'</td><td>'+m.tp+'</td><td>'+m.wrap_lvl_db+'</td><td>'+m.centroid_hz+'</td><td>'+(Object.keys(c.checks).filter(k=>!c.checks[k]).join(', ')||'none')+'</td></tr>'}
+ const cm=d.cc0&&d.cc0.music;if(cm)t.innerHTML+='<tr><td>CC0 music</td><td>'+cm.lufs+'</td><td>'+cm.tp+'</td><td>'+cm.wrap_lvl_db+'</td><td>'+cm.centroid_hz+'</td><td>'+Object.keys(d.cc0.music_checks).filter(k=>!d.cc0.music_checks[k]).join(', ')+'</td></tr>';
+ mus.appendChild(t)});
+</script></body></html>
