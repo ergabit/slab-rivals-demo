@@ -1,0 +1,17 @@
+{
+ "sfx": [
+  "land1",
+  "land2",
+  "land3",
+  "chunk1",
+  "chunk2",
+  "perfect",
+  "regrow",
+  "topple",
+  "tap",
+  "star",
+  "win",
+  "lose"
+ ],
+ "music": "music"
+}
